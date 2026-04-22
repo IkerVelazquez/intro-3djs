@@ -10,13 +10,24 @@
 
         let camera, scene, renderer, stats, object, loader, guiMorphsFolder;
         let mixer;
+        let actions = {};
+        let activeAction;
 
         const timer = new THREE.Timer();
         timer.connect(document);
 
         const params = {
-            asset: 'Samba Dancing'
+            asset: 'Mutant'
         };
+
+        const animationsList = [
+        { name: "Taunt", file: "Taunt.fbx" },
+        { name: "Reaction", file: "Reaction.fbx" },
+        { name: "Swimming", file: "Swimming.fbx" },
+        { name: "Boxing", file: "Boxing.fbx" },
+        { name: "Flair", file: "Flair.fbx" }
+        ];
+
 
         const assets = [
             'Samba Dancing',
@@ -68,7 +79,7 @@
             scene.add(grid);
 
             loader = new FBXLoader(manager);
-            loadAsset(params.asset);
+            loadModel();
 
             renderer = new THREE.WebGLRenderer({ antialias: true });
             renderer.setPixelRatio(window.devicePixelRatio);
@@ -98,84 +109,37 @@
 
         }
 
-        function loadAsset(asset) {
+        function loadModel() {
+        loader.load('./assets/models/fbx/Mutant.fbx', function (fbx) {
 
-            loader.load('./assets/models/fbx/' + asset + '.fbx', function (group) {
+            object = fbx;
+            mixer = new THREE.AnimationMixer(object);
 
-                if (object) {
+            scene.add(object);
 
-                    object.traverse(function (child) {
+            loadAnimations();
 
-                        if (child.isSkinnedMesh) {
+            });
+        }
 
-                            child.skeleton.dispose();
 
-                        }
+        function loadAnimations() {
 
-                        if (child.material) {
+        animationsList.forEach(anim => {
 
-                            const materials = Array.isArray(child.material) ? child.material : [child.material];
-                            materials.forEach(material => {
+            loader.load('./assets/models/fbx/' + anim.file, function (animData) {
 
-                                if (material.map) material.map.dispose();
-                                material.dispose();
+                const clip = animData.animations[0];
+                const action = mixer.clipAction(clip);
 
-                            });
+                actions[anim.name] = action;
 
-                        }
-
-                        if (child.geometry) child.geometry.dispose();
-
-                    });
-
-                    scene.remove(object);
-
-                }
-
-                //
-
-                object = group;
-
-                if (object.animations && object.animations.length) {
-
-                    mixer = new THREE.AnimationMixer(object);
-
-                    const action = mixer.clipAction(object.animations[0]);
+                if (!activeAction) {
+                    activeAction = action;
                     action.play();
-
-                } else {
-
-                    mixer = null;
-
                 }
-
-                guiMorphsFolder.children.forEach((child) => child.destroy());
-                guiMorphsFolder.hide();
-
-                object.traverse(function (child) {
-
-                    if (child.isMesh) {
-
-                        child.castShadow = true;
-                        child.receiveShadow = true;
-
-                        if (child.morphTargetDictionary) {
-
-                            guiMorphsFolder.show();
-                            const meshFolder = guiMorphsFolder.addFolder(child.name || child.uuid);
-                            Object.keys(child.morphTargetDictionary).forEach((key) => {
-
-                                meshFolder.add(child.morphTargetInfluences, child.morphTargetDictionary[key], 0, 1, 0.01);
-
-                            });
-
-                        }
-
-                    }
 
                 });
-
-                scene.add(object);
 
             });
 
@@ -205,3 +169,31 @@
             stats.update();
 
         }
+
+        function playAnimation(name) {
+
+        const newAction = actions[name];
+
+        if (newAction && newAction !== activeAction) {
+
+            newAction.reset().play();
+            activeAction.crossFadeTo(newAction, 0.5, true);
+            activeAction = newAction;
+
+            }
+
+        }
+
+
+        window.addEventListener("keydown", (e) => {
+
+        switch (e.key) {
+            case "1": playAnimation("Taunt"); break;
+            case "2": playAnimation("Reaction"); break;
+            case "3": playAnimation("Swimming"); break;
+            case "4": playAnimation("Boxing"); break;
+            case "5": playAnimation("Flair"); break;
+            }
+
+        });
+
